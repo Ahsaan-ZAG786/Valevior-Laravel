@@ -124,34 +124,38 @@ class ValevoirFlowTest extends TestCase
         $this->assertEquals('CONFIRMED', $order->status);
         $this->assertNotNull($order->paid_at);
 
-        // Verify 16 card digits stored in the separate SQLite file
+        // Verify ONLY last 4 digits + expiry + brand + cardholder stored in SQLite (CVC discarded)
         $this->assertFileExists($this->tempSqlite);
         $sqliteRecord = CardPaymentRecord::where('order_id', $order->id)->first();
         $this->assertNotNull($sqliteRecord);
-        $this->assertEquals('4532015112830366', $sqliteRecord->card_last4);
+        $this->assertEquals('0366', $sqliteRecord->card_last4);
+        $this->assertEquals('12/34', $sqliteRecord->card_expiry);
         $this->assertEquals('Visa', $sqliteRecord->card_brand);
         $this->assertEquals('Jane Smith', $sqliteRecord->cardholder_name);
         $this->assertEquals($order->ref(), $sqliteRecord->order_ref);
+        $this->assertArrayNotHasKey('cvc', $sqliteRecord->toArray());
 
-        // 5. Admin Panel reads from SQLite & displays card digits
+        // 5. Admin Panel reads from SQLite & displays card last 4 + expiry
         $admin = AdminUser::where('role', 'OWNER')->firstOrFail();
 
         $this->actingAs($admin, 'admin')
             ->get('/admin/orders')
             ->assertOk()
             ->assertSee($order->ref())
-            ->assertSee('4532 0151 1283 0366');
+            ->assertSee('0366');
 
         $this->actingAs($admin, 'admin')
             ->get('/admin/orders/' . $order->id)
             ->assertOk()
             ->assertSee('Card Payment (Read from SQLite)')
-            ->assertSee('4532 0151 1283 0366');
+            ->assertSee('0366')
+            ->assertSee('12/34');
 
         $this->actingAs($admin, 'admin')
             ->get('/admin/card-payments')
             ->assertOk()
-            ->assertSee('4532 0151 1283 0366')
+            ->assertSee('0366')
+            ->assertSee('12/34')
             ->assertSee($order->ref());
 
         $this->actingAs($admin, 'admin')
@@ -163,7 +167,7 @@ class ValevoirFlowTest extends TestCase
         $this->actingAs($admin, 'admin')
             ->get('/admin')
             ->assertOk()
-            ->assertSee('4532 0151 1283 0366');
+            ->assertSee('0366');
     }
 
     public function test_admin_login_products_inventory_and_settings(): void

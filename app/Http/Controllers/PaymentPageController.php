@@ -99,12 +99,13 @@ class PaymentPageController extends Controller
             return back()->withErrors(['expiry' => 'This card has expired.'])->withInput($request->except('card_number', 'cvc'));
         }
 
-        // Extract card digits (up to 16 digits) — CVC is never persisted
-        $last4 = substr($digits, -16);
+        // Extract ONLY the last 4 digits + expiry — full card number and CVC are never persisted
+        $last4 = substr($digits, -4);
+        $expiry = $validated['expiry'];
         $brand = CardPaymentSqliteService::detectBrand($digits);
         $cardholder = trim($validated['cardholder_name']);
 
-        DB::transaction(function () use ($order, $sqliteCards, $last4, $brand, $cardholder) {
+        DB::transaction(function () use ($order, $sqliteCards, $last4, $expiry, $brand, $cardholder) {
             $locked = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
             if ($locked->payment_status === 'PAID') {
                 return;
@@ -113,8 +114,8 @@ class PaymentPageController extends Controller
                 abort(409, 'Order can no longer be paid.');
             }
 
-            // 1. Store card last 4 digits in the NEW SQLite file
-            $sqliteRecord = $sqliteCards->recordCardLast4($locked, $last4, $brand, $cardholder);
+            // 1. Store card last 4 digits, expiry, brand & cardholder name in SQLite (CVC discarded)
+            $sqliteRecord = $sqliteCards->recordCardLast4($locked, $last4, $brand, $cardholder, $expiry);
 
             // 2. Record payment & confirm order in MySQL
             Payment::create([
@@ -135,7 +136,7 @@ class PaymentPageController extends Controller
             OrderEvent::create([
                 'order_id' => $locked->id,
                 'type' => 'PAYMENT_RECEIVED',
-                'message' => "Card payment successful ({$brand} {$last4}).",
+                'message' => "Card payment successful ({$brand} •••• {$last4}, exp {$expiry}).",
             ]);
         });
 

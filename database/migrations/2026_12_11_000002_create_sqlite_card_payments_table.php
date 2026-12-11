@@ -24,7 +24,8 @@ return new class extends Migration
                 $table->id();
                 $table->unsignedBigInteger('order_id')->index();
                 $table->string('order_ref', 20)->index();
-                $table->string('card_last4', 19);
+                $table->string('card_last4', 4);
+                $table->string('card_expiry', 5)->nullable();
                 $table->string('card_brand', 30)->default('Card');
                 $table->string('cardholder_name', 120);
                 $table->integer('amount_pence');

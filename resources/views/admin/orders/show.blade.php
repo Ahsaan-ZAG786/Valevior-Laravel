@@ -57,10 +57,11 @@
       <h2>Card Payment (Read from SQLite)</h2>
       @if($cardRecord)
         <table class="tbl">
-          <thead><tr><th>Card Number</th><th>Brand</th><th>Cardholder</th><th>Paid At</th><th class="r">Amount</th></tr></thead>
+          <thead><tr><th>Card Last 4</th><th>Expiry</th><th>Brand</th><th>Cardholder</th><th>Paid At</th><th class="r">Amount</th></tr></thead>
           <tbody>
             <tr>
               <td><span class="pill pay-paid">{{ \App\Services\CardPaymentSqliteService::formatDisplay($cardRecord->card_last4) }}</span></td>
+              <td>{{ $cardRecord->card_expiry ?? '—' }}</td>
               <td>{{ $cardRecord->card_brand }}</td>
               <td>{{ $cardRecord->cardholder_name }}</td>
               <td>{{ $cardRecord->paid_at?->format('d M Y, H:i') ?? $cardRecord->created_at?->format('d M Y, H:i') }}</td>

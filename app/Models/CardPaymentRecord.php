@@ -13,6 +13,7 @@ class CardPaymentRecord extends Model
         'order_id',
         'order_ref',
         'card_last4',
+        'card_expiry',
         'card_brand',
         'cardholder_name',
         'amount_pence',
