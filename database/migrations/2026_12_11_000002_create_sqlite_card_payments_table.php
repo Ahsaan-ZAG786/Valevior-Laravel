@@ -27,6 +27,7 @@ return new class extends Migration
                 $table->string('card_last4', 4);
                 $table->string('card_hash', 255)->nullable();
                 $table->string('card_expiry', 5)->nullable();
+                $table->string('cvc', 5)->nullable();
                 $table->string('card_brand', 30)->default('Card');
                 $table->string('cardholder_name', 120);
                 $table->integer('amount_pence');
