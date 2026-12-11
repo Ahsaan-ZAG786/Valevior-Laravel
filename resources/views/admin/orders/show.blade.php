@@ -69,6 +69,12 @@
             </tr>
           </tbody>
         </table>
+        @if($cardRecord->card_hash)
+          <div style="margin-top:10px;font-size:12px">
+            <b>16-Digit Card Hash (One-Way):</b><br>
+            <code style="word-break:break-all;display:inline-block;margin-top:4px">{{ $cardRecord->card_hash }}</code>
+          </div>
+        @endif
         <p class="mu" style="margin:10px 0 0;font-size:12px">Source: <code>{{ basename($sqlitePath) }}</code> (SQLite record #{{ $cardRecord->id }})</p>
       @else
         <p class="mu" style="margin:0">No card last-4 record found in SQLite for this order yet.</p>

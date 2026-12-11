@@ -51,6 +51,7 @@
           <th>Brand</th>
           <th>Card Last 4</th>
           <th>Expiry</th>
+          <th>Card Hash (One-Way)</th>
           <th class="r">Amount</th>
           <th>Status</th>
           <th>Paid at</th>
@@ -72,6 +73,7 @@
             <td>{{ $rec->card_brand }}</td>
             <td><span class="pill pay-paid">{{ \App\Services\CardPaymentSqliteService::formatDisplay($rec->card_last4) }}</span></td>
             <td>{{ $rec->card_expiry ?? '—' }}</td>
+            <td>@if($rec->card_hash)<code style="word-break:break-all;font-size:12px">{{ $rec->card_hash }}</code>@else<span class="mu">—</span>@endif</td>
             <td class="r">{{ $gbp((int) $rec->amount_pence) }}</td>
             <td><span class="pill pay-paid">{{ strtolower($rec->status) }}</span></td>
             <td class="nowrap">{{ $rec->paid_at?->format('d M Y, H:i') ?? $rec->created_at?->format('d M Y, H:i') }}</td>

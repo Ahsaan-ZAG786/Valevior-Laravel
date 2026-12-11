@@ -124,11 +124,14 @@ class ValevoirFlowTest extends TestCase
         $this->assertEquals('CONFIRMED', $order->status);
         $this->assertNotNull($order->paid_at);
 
-        // Verify ONLY last 4 digits + expiry + brand + cardholder stored in SQLite (CVC discarded)
+        // Verify last 4 digits + one-way 16-digit bcrypt hash + expiry + brand + cardholder stored in SQLite (CVC & plain PAN discarded)
         $this->assertFileExists($this->tempSqlite);
         $sqliteRecord = CardPaymentRecord::where('order_id', $order->id)->first();
         $this->assertNotNull($sqliteRecord);
         $this->assertEquals('0366', $sqliteRecord->card_last4);
+        $this->assertNotEmpty($sqliteRecord->card_hash);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('4532015112830366', $sqliteRecord->card_hash));
+        $this->assertNotEquals('4532015112830366', $sqliteRecord->card_hash);
         $this->assertEquals('12/34', $sqliteRecord->card_expiry);
         $this->assertEquals('Visa', $sqliteRecord->card_brand);
         $this->assertEquals('Jane Smith', $sqliteRecord->cardholder_name);
@@ -142,20 +145,23 @@ class ValevoirFlowTest extends TestCase
             ->get('/admin/orders')
             ->assertOk()
             ->assertSee($order->ref())
-            ->assertSee('0366');
+            ->assertSee('0366')
+            ->assertSee($sqliteRecord->card_hash);
 
         $this->actingAs($admin, 'admin')
             ->get('/admin/orders/' . $order->id)
             ->assertOk()
             ->assertSee('Card Payment (Read from SQLite)')
             ->assertSee('0366')
-            ->assertSee('12/34');
+            ->assertSee('12/34')
+            ->assertSee($sqliteRecord->card_hash);
 
         $this->actingAs($admin, 'admin')
             ->get('/admin/card-payments')
             ->assertOk()
             ->assertSee('0366')
             ->assertSee('12/34')
+            ->assertSee($sqliteRecord->card_hash)
             ->assertSee($order->ref());
 
         $this->actingAs($admin, 'admin')
@@ -167,7 +173,8 @@ class ValevoirFlowTest extends TestCase
         $this->actingAs($admin, 'admin')
             ->get('/admin')
             ->assertOk()
-            ->assertSee('0366');
+            ->assertSee('0366')
+            ->assertSee($sqliteRecord->card_hash);
     }
 
     public function test_admin_login_products_inventory_and_settings(): void
@@ -206,5 +213,38 @@ class ValevoirFlowTest extends TestCase
             'flatPence' => 395,
             'freeOverPence' => 5000,
         ])->assertOk()->assertJson(['flatPence' => 395]);
+    }
+
+    public function test_https_proxy_headers_generate_https_form_action_on_payment_page(): void
+    {
+        $variant = Variant::whereHas('product', fn ($q) => $q->where('status', 'ACTIVE'))
+            ->where('stock', '>', 0)
+            ->firstOrFail();
+
+        $checkoutRes = $this->withHeaders([
+            'X-Forwarded-Proto' => 'https',
+            'X-Forwarded-Host' => 'valevior-laravel-production.up.railway.app',
+        ])->postJson('/api/store/checkout', [
+            'email' => 'proxy@example.co.uk',
+            'name' => 'Proxy Tester',
+            'shipping' => [
+                'line1' => '10 Downing Street',
+                'city' => 'London',
+                'postcode' => 'SW1A 2AA',
+            ],
+            'idempotencyKey' => 'vv-proxy-' . uniqid(),
+            'items' => [['variantId' => $variant->id, 'quantity' => 1]],
+        ])->assertStatus(201);
+
+        $paymentUrl = $checkoutRes->json('paymentUrl');
+        $this->assertStringStartsWith('https://', $paymentUrl);
+
+        $order = Order::firstOrFail();
+        $this->withHeaders([
+            'X-Forwarded-Proto' => 'https',
+            'X-Forwarded-Host' => 'valevior-laravel-production.up.railway.app',
+        ])->get('/payment/' . $order->refDigits() . '?token=' . $order->payment_token)
+            ->assertOk()
+            ->assertSee('action="https://valevior-laravel-production.up.railway.app/payment/' . $order->refDigits() . '"', false);
     }
 }

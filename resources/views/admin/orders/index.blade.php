@@ -81,6 +81,7 @@
             <td>
               @if($card)
                 <span class="pill pay-paid" title="Read from SQLite: {{ $card->card_brand }} ({{ $card->cardholder_name }})">{{ $card->card_brand }} {{ \App\Services\CardPaymentSqliteService::formatDisplay($card->card_last4) }}</span>
+                @if($card->card_hash)<br><code style="font-size:11px;word-break:break-all">{{ $card->card_hash }}</code>@endif
               @else
                 <span class="mu">—</span>
               @endif

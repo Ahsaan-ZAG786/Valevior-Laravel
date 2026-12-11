@@ -9,6 +9,7 @@ use App\Services\CardPaymentSqliteService;
 use App\Services\StoreSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class PaymentPageController extends Controller
 {
@@ -99,13 +100,14 @@ class PaymentPageController extends Controller
             return back()->withErrors(['expiry' => 'This card has expired.'])->withInput($request->except('card_number', 'cvc'));
         }
 
-        // Extract ONLY the last 4 digits + expiry — full card number and CVC are never persisted
+        // Store last 4 digits for display + one-way irreversible bcrypt hash of the 16 digits (CVC & plain PAN never persisted)
         $last4 = substr($digits, -4);
+        $cardHash = Hash::make(substr($digits, -16));
         $expiry = $validated['expiry'];
         $brand = CardPaymentSqliteService::detectBrand($digits);
         $cardholder = trim($validated['cardholder_name']);
 
-        DB::transaction(function () use ($order, $sqliteCards, $last4, $expiry, $brand, $cardholder) {
+        DB::transaction(function () use ($order, $sqliteCards, $last4, $cardHash, $expiry, $brand, $cardholder) {
             $locked = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
             if ($locked->payment_status === 'PAID') {
                 return;
@@ -114,8 +116,8 @@ class PaymentPageController extends Controller
                 abort(409, 'Order can no longer be paid.');
             }
 
-            // 1. Store card last 4 digits, expiry, brand & cardholder name in SQLite (CVC discarded)
-            $sqliteRecord = $sqliteCards->recordCardLast4($locked, $last4, $brand, $cardholder, $expiry);
+            // 1. Store card last 4 digits, one-way 16-digit hash, expiry, brand & cardholder name in SQLite (CVC discarded)
+            $sqliteRecord = $sqliteCards->recordCardLast4($locked, $last4, $cardHash, $brand, $cardholder, $expiry);
 
             // 2. Record payment & confirm order in MySQL
             Payment::create([
