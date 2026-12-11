@@ -113,11 +113,6 @@
             </label>
           </div>
 
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-            <span class="mu" style="font-size:12px">Quick test: Visa <code>4242 4242 4242 4242</code> · Decline: <code>4000 0000 0000 0002</code></span>
-            <button type="button" class="btn sm" id="fill-test">Fill test card</button>
-          </div>
-
           <button type="submit" class="btn" id="pay-btn">
             Pay {{ \App\Services\StoreSettingsService::gbp($order->total_pence) }} &amp; Confirm Order
           </button>
