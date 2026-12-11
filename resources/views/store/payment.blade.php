@@ -121,10 +121,6 @@
           <button type="submit" class="btn" id="pay-btn">
             Pay {{ \App\Services\StoreSettingsService::gbp($order->total_pence) }} &amp; Confirm Order
           </button>
-
-          <div class="nt">
-            <b>Security notice:</b> Only the <b>last 4 digits</b> of your card are recorded for order verification (stored separately in SQLite). Your full card number and CVC are never saved.
-          </div>
         </form>
       </section>
 
